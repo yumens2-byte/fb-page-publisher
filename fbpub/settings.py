@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 
 def _env(name: str, default: str = "") -> str:
@@ -44,6 +44,9 @@ GRAPH_VERSION = _env("FBDET_GRAPH_VERSION", "v25.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
 PAGE_ID = _env("FBDET_PAGE_ID")
 PAGE_TOKEN = _env("FBDET_PAGE_TOKEN")
+# 페이지 신원 가드 (선택): 설정 시 FBDET_PAGE_ID 와 Graph GET /{page-id} 응답 id 가 모두 이 값과
+# 일치해야 preflight 통과·LIVE 게시 진행. 불일치면 게시 0건·노션 쓰기 0건으로 즉시 중단 (v1.4.0)
+EXPECTED_PAGE_ID = _env("FBDET_EXPECTED_PAGE_ID")
 # Preflight debug_token 용 (선택). 앱 액세스 토큰 = "{app_id}|{app_secret}"
 APP_ID = _env("FBDET_APP_ID")
 APP_SECRET = _env("FBDET_APP_SECRET")

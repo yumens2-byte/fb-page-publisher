@@ -88,6 +88,8 @@ class FakeBackend:
         self.patch_fail_props: set[str] = set()  # 이 속성을 PATCH 하면 400
         self.on_patch = None  # 경쟁 상황 시뮬레이션용 훅
         self.video_seq = 0
+        # Graph GET /{page-id}?fields=id,name 응답 (페이지 신원 가드)
+        self.page_identity = {"id": PAGE, "name": "테스트 페이지"}
 
     # ── 기록 ──
     def log(self, method, url, payload=None, status=None):
@@ -210,7 +212,10 @@ class FakeBackend:
             self.log("GET", url)
             return _resp(200, None, content=self.files[url])
         if url.startswith("https://graph.facebook.com/v25.0/"):
-            self.log("GET", url.replace("https://graph.facebook.com/v25.0", ""), {"fields": params.get("fields")})
+            path = url.replace("https://graph.facebook.com/v25.0", "")
+            self.log("GET", path, {"fields": params.get("fields")})
+            if re.fullmatch(r"/\d+", path) and (params or {}).get("fields") == "id,name":
+                return self._next_override("page_identity") or _resp(200, dict(self.page_identity))
             body = self.reel_status.pop(0) if len(self.reel_status) > 1 else self.reel_status[0]
             return _resp(200, body)
         raise AssertionError(f"unrouted GET {url}")

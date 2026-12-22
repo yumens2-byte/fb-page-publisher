@@ -40,6 +40,7 @@ def live(monkeypatch):
     monkeypatch.setattr(settings, "DRY_RUN", False)
     monkeypatch.setattr(settings, "PAGE_ID", PAGE)
     monkeypatch.setattr(settings, "PAGE_TOKEN", TOKEN)
+    monkeypatch.setattr(settings, "EXPECTED_PAGE_ID", "")
     monkeypatch.setattr(settings, "NOTION_TOKEN", NOTION_TOKEN)
     monkeypatch.setattr(settings, "NOTION_DB_ID", DB_ID)
     monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "")

@@ -1,7 +1,7 @@
 """v1.1.0 검토 반영 항목 회귀 테스트 (H1, M1~M5, L3)."""
 import pytest
 import requests
-from conftest import FEED_OK, REEL_OK, TOKEN
+from conftest import FEED_OK, PAGE, REEL_OK, TOKEN
 from fake_backend import PROP_IDS, _resp, make_row
 from test_run_publish import NOW, _run, _setup, _summary
 
@@ -193,6 +193,8 @@ def test_v120_notion_error_message_not_logged(live, monkeypatch, files, caplog):
                                       "Make sure ... shared with your integration \"Some-Integration\"."})
 
     monkeypatch.setattr(requests, "request", notion_404)
+    # v1.4.0 페이지 신원 가드의 Graph GET /{page-id}?fields=id,name 응답
+    monkeypatch.setattr(requests, "get", lambda url, params=None, timeout=None: _resp(200, {"id": PAGE, "name": "p"}))
     assert run_publish.run(now=lambda: NOW) == 2
     assert "11111111-2222" not in caplog.text and "Some-Integration" not in caplog.text
     assert "http_404:object_not_found" in caplog.text

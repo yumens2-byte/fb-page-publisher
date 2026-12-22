@@ -24,6 +24,8 @@ v1.1.0 (2026-10-09 검토 반영)
   - L7 urllib3 로그 레벨 WARNING 고정 (DEBUG 시 쿼리 문자열 토큰 노출 방지)
   - L8 예외 traceback 마스킹 후 출력
 v1.3.0 (2026-10-09): 원장 '릴스생략' 체크 시 피드(이미지)만 게시 — 영상 검사·릴스 게시 생략, 피드 성공 시 발행완료
+v1.4.0 (2026-12-22): 페이지 신원 가드 — LIVE 실행 직전 Graph GET /{page-id}?fields=id,name 로 응답 id 끝 4자리·
+  name 을 로그에 남기고(토큰 없음), FBDET_EXPECTED_PAGE_ID 설정 시 불일치면 게시 0건·노션 쓰기 0건으로 중단
 """
 from __future__ import annotations
 
@@ -37,11 +39,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from fbpub import content_guard, graph_client, media_check, notify, notion_repo, settings
+from fbpub import content_guard, graph_client, media_check, notify, notion_repo, preflight, settings
 from fbpub.notion_repo import KST, Episode, NotionError
 from fbpub.redact import redact
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 logger = logging.getLogger("fbpub.run")
 
@@ -126,6 +128,11 @@ def _config_errors() -> list[str]:
         errors.append("notion_not_configured")
     if not settings.DRY_RUN and (not settings.PAGE_ID or not settings.PAGE_TOKEN):
         errors.append("page_not_configured")
+    if settings.EXPECTED_PAGE_ID and settings.PAGE_ID and settings.PAGE_ID != settings.EXPECTED_PAGE_ID:
+        errors.append(
+            f"page_id_mismatch(FBDET_PAGE_ID=...{settings.PAGE_ID[-4:]} != "
+            f"FBDET_EXPECTED_PAGE_ID=...{settings.EXPECTED_PAGE_ID[-4:]})"
+        )
     return errors
 
 
@@ -177,6 +184,16 @@ def run(
         logger.error(f"[fbpub] 설정 오류: {','.join(cfg)}")
         notify.send(f"⚠️ FB 게시 설정 오류: {','.join(cfg)}")
         return EXIT_CONFIG
+
+    if not settings.DRY_RUN:
+        # LIVE 실행 직전 페이지 신원 확인 — 불일치면 게시 0건·노션 쓰기 0건으로 중단
+        page_ok, page_reason, page_note = preflight.verify_page()
+        if page_note:
+            logger.info(f"[fbpub] 페이지 확인: {page_note}")
+        if not page_ok:
+            logger.error(f"[fbpub] 페이지 신원 가드로 중단: {page_reason} ({page_note})")
+            notify.send(f"⚠️ FB 게시 중단 — 페이지 신원 확인 실패: {page_reason}")
+            return EXIT_CONFIG
 
     _alert_stuck()
 

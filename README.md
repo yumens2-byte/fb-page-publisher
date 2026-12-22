@@ -70,6 +70,9 @@ fbpub/
 | `FBDET_DRY_RUN` | (미설정 = true) | **`false` 로 등록하는 것이 운영 개시 스위치** (schedule 실행에 적용). 허용값 `true`/`false` 만 — 그 외 값은 설정 오류로 실행 중단 |
 | `FBDET_REEL_AI_FLAG` | true | 릴스 finish 요청에 `is_ai_generated=true` 포함 |
 | `FBDET_PHOTO_AI_NOTICE` | (없음) | 값이 있으면 피드 캡션 끝에 덧붙임 (예: AI 생성 이미지 표기) |
+| `FBDET_EXPECTED_PAGE_ID` | (없음) | **페이지 신원 가드** — 값을 설정하면 `FBDET_PAGE_ID` 와 Graph `GET /{page-id}?fields=id,name` 응답 `id` 가 모두 이 값과 일치해야 preflight 통과·LIVE 게시 진행. 불일치면 게시 0건·노션 쓰기 0건으로 중단. 이 값은 `publish.yml`·`preflight.yml` 의 `env` 로도 넘겨야 효력이 있다 (워크플로 변경은 별도) |
+
+> 페이지 신원 가드(v1.4.0): preflight 와 LIVE 실행 직전에 Graph `GET /{page-id}?fields=id,name` 응답의 `id` 끝 4자리와 `name` 을 로그에 남긴다(토큰·전체 ID 미출력). 잘못된 페이지에 게시되는 사고를 막는다.
 
 ### Meta 준비
 
@@ -88,7 +91,7 @@ DRY_RUN=true python -m fbpub.run_publish     # 노션 읽기 + 검사만, 쓰기
 python -m fbpub.preflight
 ```
 
-종료코드: run_publish `0` 정상(대상 없음·DRY_RUN 통과·발행완료·상한 이월) / `2` 실패·확인필요·부분완료 / `1` 설정 누락.
+종료코드: run_publish `0` 정상(대상 없음·DRY_RUN 통과·발행완료·상한 이월) / `2` 실패·확인필요·부분완료 / `1` 설정 오류(페이지 ID 가드 불일치 포함).
 
 ## 운영 개시 순서
 
