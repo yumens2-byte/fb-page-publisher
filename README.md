@@ -56,12 +56,20 @@ fbpub/
 
 | 이름 | 필수 | 내용 |
 |---|---|---|
-| `FBDET_PAGE_ID` | ✔ | Facebook 페이지 ID |
-| `FBDET_PAGE_TOKEN` | ✔ | 장기 페이지 액세스 토큰 |
+| `FACE_PAGE76_ID` | ✔ (사건파일76) | 사건파일76 Facebook 페이지 ID — 값이 있으면 `FBDET_PAGE_ID` 보다 우선 |
+| `FACE_PAGE76_TOKEN` | ✔ (사건파일76) | 사건파일76 페이지 장기 액세스 토큰 — 값이 있으면 `FBDET_PAGE_TOKEN` 보다 우선 |
+| `FBDET_PAGE_ID` | ✔ (폴백) | Facebook 페이지 ID — `FACE_PAGE76_*` 가 둘 다 비었을 때만 사용 |
+| `FBDET_PAGE_TOKEN` | ✔ (폴백) | 장기 페이지 액세스 토큰 — `FACE_PAGE76_*` 가 둘 다 비었을 때만 사용 |
 | `FBDET_NOTION_TOKEN` | ✔ | **전용** 노션 통합 토큰 (원장 DB 가 있는 영역에만 연결) |
 | `FBDET_NOTION_DB_ID` | ✔ | DB-05 데이터베이스 ID |
 | `FBDET_APP_ID` / `FBDET_APP_SECRET` | 선택 | preflight 의 debug_token 점검 |
 | `FBDET_TELEGRAM_BOT_TOKEN` / `FBDET_TELEGRAM_CHAT_ID` | 선택 | 결과 알림 (전용 대화방. 다른 용도의 채널 ID 재사용 금지) |
+
+### 페이지 시크릿 우선순위 (v1.4.0)
+
+`FACE_PAGE76_ID` · `FACE_PAGE76_TOKEN` 중 **하나라도 값이 있으면** `FACE_PAGE76_*` 세트만 사용하고, 둘 다 비었을 때만 `FBDET_PAGE_ID` · `FBDET_PAGE_TOKEN` 으로 폴백한다.
+한쪽만 설정돼 있으면 다른 세트로 메우지 않고(섞임 방지) `page_not_configured` 로 중단한다.
+`fb-preflight` 로그에 `[preflight] 페이지 시크릿 출처: FACE_PAGE76_*` (또는 `FBDET_PAGE_*`) 와 `[preflight] P1 페이지 확인: id=...{끝4자리} name='{페이지명}'` 이 남는다.
 
 ### GitHub Variables
 
