@@ -4,6 +4,8 @@ fbpub/preflight.py
 운영 점검 (게시하지 않음). 주 1회 + 수동.
 
   P1 Graph : GET /{page-id}?fields=id,name — 페이지 토큰으로 페이지 접근 가능 여부
+             응답 id 끝 4자리와 name 을 로그에 남긴다 (토큰·전체 ID 미출력).
+             페이지 시크릿 출처(FACE_PAGE76_* / FBDET_PAGE_*)는 키 이름만 로그에 남긴다 (v1.1.0)
   P2 Graph : GET /debug_token (FBDET_APP_ID·FBDET_APP_SECRET 설정 시)
              is_valid, scopes ⊇ {pages_show_list, pages_read_engagement, pages_manage_posts}
   P3 Notion: GET /databases/{id} — DB-05 속성명·타입이 코드와 일치하는지, 게시상태 옵션 존재
@@ -17,7 +19,7 @@ import sys
 from fbpub import graph_client, notify, notion_repo, settings
 from fbpub.notion_repo import NotionError
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 logger = logging.getLogger("fbpub.preflight")
 
@@ -25,13 +27,21 @@ REQUIRED_SCOPES = ("pages_show_list", "pages_read_engagement", "pages_manage_pos
 
 
 def check_page() -> list[str]:
+    logger.info(f"[preflight] 페이지 시크릿 출처: {settings.page_env_label()}")
     if not settings.PAGE_ID or not settings.PAGE_TOKEN:
-        return ["P1:page_not_configured"]
+        missing = ",".join(settings.page_missing_env_keys())
+        logger.error(f"[preflight] P1 페이지 확인 실패: page_not_configured (미설정 키: {missing})")
+        return [f"P1:page_not_configured:missing={missing}"]
     status, body = graph_client.get_json(
         settings.PAGE_ID, {"fields": "id,name", "access_token": settings.PAGE_TOKEN}
     )
-    if status != 200 or str(body.get("id", "")) != settings.PAGE_ID:
+    actual_id = str(body.get("id") or "")
+    name = str(body.get("name") or "")
+    note = f"id=...{actual_id[-4:]} name={name[:80]!r}"
+    logger.info(f"[preflight] P1 페이지 확인: {note}")
+    if status != 200 or actual_id != settings.PAGE_ID:
         code = (body.get("error") or {}).get("code")
+        logger.error(f"[preflight] P1 페이지 확인 실패: page_access_failed:http_{status}:code={code} ({note})")
         return [f"P1:page_access_failed:http_{status}:code={code}"]
     return []
 
