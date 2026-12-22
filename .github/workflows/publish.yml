@@ -66,8 +66,8 @@ jobs:
           FBDET_TELEGRAM_CHAT_ID: ${{ secrets.FBDET_TELEGRAM_CHAT_ID }}
           FBDET_PHOTO_AI_NOTICE: ${{ vars.FBDET_PHOTO_AI_NOTICE }}
           FBDET_REEL_AI_FLAG: ${{ vars.FBDET_REEL_AI_FLAG || 'true' }}
-          FBDET_PAGE_ID: ${{ secrets.FACE_PAGE76_ID }}
-          FBDET_PAGE_TOKEN: ${{ secrets.FACE_PAGE76_TOKEN }}
+          FACE_PAGE76_ID: ${{ secrets.FACE_PAGE76_ID }}
+          FACE_PAGE76_TOKEN: ${{ secrets.FACE_PAGE76_TOKEN }}
           
         run: |
           echo "DRY_RUN=$DRY_RUN"
