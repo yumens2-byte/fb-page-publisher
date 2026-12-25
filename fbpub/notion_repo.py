@@ -19,6 +19,7 @@ v1.1.0 (2026-10-09 검토 반영)
   - 발행중 잔류 행 조회 (find_stuck)
 v1.2.0 (2026-10-09 운영테스트 반영): 오류 메시지 본문(통합 이름·DB ID 포함) 미기록, 오류 코드만 남김
 v1.3.0 (2026-10-09): 릴스생략 체크 칸 파싱 (Episode.reel_skip)
+v1.4.0 (2026-12-26): has_published_on — KST 하루 1건 제한용 조회
 """
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ import requests
 from fbpub import settings
 from fbpub.redact import redact
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 logger = logging.getLogger(__name__)
 KST = ZoneInfo("Asia/Seoul")
@@ -236,6 +237,20 @@ def count_reels_published_on(day_kst: str) -> int:
         if dt and dt.astimezone(KST).date().isoformat() == day_kst:
             count += 1
     return count
+
+
+def has_published_on(day_kst: str) -> bool:
+    """KST 날짜(YYYY-MM-DD)에 발행일시가 기록된 행이 있는지 (채널·상태 무관)."""
+    since = (datetime.fromisoformat(day_kst) - timedelta(days=1)).date().isoformat()
+    body = {
+        "filter": {"property": settings.P_PUBLISHED_AT, "date": {"on_or_after": since}},
+        "page_size": 100,
+    }
+    for page in _query_all(body):
+        dt = _parse_date((page.get("properties", {}).get(settings.P_PUBLISHED_AT) or {}).get("date"))
+        if dt and dt.astimezone(KST).date().isoformat() == day_kst:
+            return True
+    return False
 
 
 def get_text(ep: Episode, prop_name: str) -> str:
