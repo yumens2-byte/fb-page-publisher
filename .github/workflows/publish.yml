@@ -1,8 +1,14 @@
 # ─────────────────────────────────────────────────────────────
 #  FB 페이지 게시 — 노션 회차 원장(승인 건) → 피드 + 릴스
 #
-#  ⚠️ cron 은 UTC 기준. "5 11 * * *" = KST 매일 20:05 (+ 랜덤 지연 0~40분)
+#  ⚠️ cron 은 UTC 기준. "17 0-14 * * *" = KST 매일 09:17~23:17 매시간 (+ 랜덤 지연 0~10분)
 #     시각 변경 시 이 주석도 함께 수정.
+#
+#  매시간 도는 이유
+#    GitHub 예약 실행은 수 시간씩 늦게 시작된다 (2026-10~12 실측 약 2~22시간, 12월 하순 약 7시간).
+#    20:05 하나만 두면 새벽 3시대에 게시되므로, 여러 슬롯 중 20시 직후에 시작된 실행이 게시하게 한다.
+#    - 예약일시 전에 시작된 실행 : 대상 없음으로 종료 (find_ready 가 예약일시 도래 건만 조회)
+#    - 게시 후 시작된 실행       : FBDET_ONE_PER_DAY 로 그날 추가 게시 없이 종료
 #
 #  DRY_RUN 결정 순서
 #    workflow_dispatch : inputs.dry_run ("true"/"false" 문자열 — boolean 이면 false 가 || 폴백에 덮임)
@@ -13,7 +19,7 @@ name: fb-publish
 
 on:
   schedule:
-    - cron: "5 11 * * *"
+    - cron: "17 0-14 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -32,7 +38,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # 랜덤 지연 최대 40분 + 설치 + 다운로드·업로드 + 릴스 폴링 10분 → 여유 포함 90분 (검토 M2)
+    # 랜덤 지연 최대 10분 + 설치 + 다운로드·업로드 + 릴스 폴링 10분 → 여유 포함 90분 (검토 M2)
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -51,13 +57,15 @@ jobs:
       - name: Random delay (schedule only)
         if: github.event_name != 'workflow_dispatch'
         run: |
-          DELAY=$((RANDOM % 2400))
+          DELAY=$((RANDOM % 600))
           echo "delay ${DELAY}s"
           sleep "$DELAY"
 
       - name: Publish
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || vars.FBDET_DRY_RUN || 'true' }}
+          # 예약 실행만 하루 1건 제한 (수동 실행은 제한 없음)
+          FBDET_ONE_PER_DAY: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
           FBDET_PAGE_ID: ${{ secrets.FBDET_PAGE_ID }}
           FBDET_PAGE_TOKEN: ${{ secrets.FBDET_PAGE_TOKEN }}
           FBDET_NOTION_TOKEN: ${{ secrets.FBDET_NOTION_TOKEN }}

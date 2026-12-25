@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from typing import Mapping
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 
 def _env(name: str, default: str = "") -> str:
@@ -108,6 +108,8 @@ REEL_MIN_FPS = 24.0
 REEL_MAX_FPS = 60.0
 # 운영 상한 (Meta 한도 "30 API-published posts within a 24-hour moving period" 보다 보수적)
 REELS_DAILY_CAP = int(_env("FBDET_REELS_DAILY_CAP", "1"))
+# 예약 실행이 하루 여러 번 돌아도 KST 하루 1건만 게시 (v1.5.0). publish.yml 이 schedule 일 때만 true 로 넘긴다.
+ONE_PER_DAY = _env_bool("FBDET_ONE_PER_DAY", "false")
 # video_reels 의 is_ai_generated (self-claim). 문서에 단계 미기재 → finish 에 포함, 플래그로 끌 수 있음
 REEL_AI_FLAG = _env_bool("FBDET_REEL_AI_FLAG", "true")
 

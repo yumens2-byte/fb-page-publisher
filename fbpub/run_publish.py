@@ -9,6 +9,7 @@ fbpub/run_publish.py
 처리 순서
   0. 발행중 잔류 행 알림 (자동 처리하지 않음)
   1. 대상 조회 (게시상태=승인 AND 검수완료 AND 예약일시 도래) — 1건
+     예약 실행은 오늘(KST) 이미 게시한 건이 있으면 여기서 종료
   2. 선점 (승인 → 발행중)  ※ DRY_RUN 은 노션 쓰기 없음
   3. 본문·첨부 다운로드 + 규격·문구 검사 — 하나라도 불통과면 게시 시도 없이 실패
   4. 피드(사진) → ID 즉시 기록
@@ -24,6 +25,7 @@ v1.1.0 (2026-10-09 검토 반영)
   - L7 urllib3 로그 레벨 WARNING 고정 (DEBUG 시 쿼리 문자열 토큰 노출 방지)
   - L8 예외 traceback 마스킹 후 출력
 v1.3.0 (2026-10-09): 원장 '릴스생략' 체크 시 피드(이미지)만 게시 — 영상 검사·릴스 게시 생략, 피드 성공 시 발행완료
+v1.4.0 (2026-12-26): FBDET_ONE_PER_DAY=true (예약 실행) 이면 KST 하루 1건만 게시 — 예약 슬롯을 매시간으로 늘린 데 따른 보호
 """
 from __future__ import annotations
 
@@ -41,7 +43,7 @@ from fbpub import content_guard, graph_client, media_check, notify, notion_repo,
 from fbpub.notion_repo import KST, Episode, NotionError
 from fbpub.redact import redact
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 logger = logging.getLogger("fbpub.run")
 
@@ -181,13 +183,20 @@ def run(
     _alert_stuck()
 
     try:
-        ep = notion_repo.find_ready(now())
+        current = now()
+        ep = notion_repo.find_ready(current)
+        done_today = ep is not None and settings.ONE_PER_DAY and notion_repo.has_published_on(
+            current.astimezone(KST).date().isoformat()
+        )
     except NotionError as e:
         logger.error(f"[fbpub] 대상 조회 실패: {e}")
         notify.send(f"⚠️ FB 게시 대상 조회 실패: {e}")
         return EXIT_FAIL
     if ep is None:
         logger.info("[fbpub] 게시 대상 없음 — 종료")
+        return EXIT_OK
+    if done_today:
+        logger.info(f"[fbpub] 오늘(KST) 이미 게시함 — {ep.label} 다음 날로 이월, 종료")
         return EXIT_OK
 
     label = ep.label
